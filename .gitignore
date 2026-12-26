@@ -1,0 +1,45 @@
+# Local build products
+/build/
+/waveforms/
+/obj_dir/
+
+# Simulation outputs
+*.vvp
+*.vcd
+*.fst
+*.wlf
+*.ghw
+
+# OpenLane working directories
+**/runs/
+
+# FPGA generated files
+**/db/
+**/incremental_db/
+**/output_files/
+*.qws
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Local environment
+.env
+.env.local
+
+# Temporary files
+*.tmp
+*.bak
+*.log
