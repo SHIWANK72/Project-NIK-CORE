@@ -24,6 +24,7 @@ help:
 >@echo "make compile  - Compile processor RTL"
 >@echo "make test     - Run self-checking simulation"
 >@echo "make lint     - Run Verilator lint"
+>@echo "make formal   - Run bounded and invariant proofs"
 >@echo "make wave     - Open GTKWave"
 >@echo "make clean    - Remove generated outputs"
 
@@ -48,6 +49,16 @@ wave:
 >gtkwave $(WAVES)/nik_core.vcd
 
 clean:
+>rm -f build/formal/*.log
+>rm -f build/formal/*.json
+>rm -f build/formal/processor-top-gate.v
+>rm -f build/formal/sky130.lib
+>rm -f waveforms/formal/*.vcd
 >rm -f $(BUILD)/processor.vvp $(BUILD)/test.vvp
 >rm -f $(BUILD)/simulation.log $(BUILD)/lint.log
 >rm -f $(WAVES)/nik_core.vcd
+
+.PHONY: formal
+
+formal:
+>bash scripts/run-formal.sh
