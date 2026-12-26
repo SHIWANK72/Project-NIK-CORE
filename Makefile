@@ -26,6 +26,10 @@ help:
 >@echo "make lint     - Run Verilator lint"
 >@echo "make formal   - Run bounded and invariant proofs"
 >@echo "make wave     - Open GTKWave"
+>@echo "make synth-generic - Generic logic synthesis"
+>@echo "make synth         - SKY130 technology mapping"
+>@echo "make gls           - Gate-level simulation"
+>@echo "make regression    - Combined verification flow"
 >@echo "make clean    - Remove generated outputs"
 
 $(BUILD) $(WAVES):
@@ -49,6 +53,14 @@ wave:
 >gtkwave $(WAVES)/nik_core.vcd
 
 clean:
+>rm -f build/synthesis/*.log
+>rm -f build/synthesis/*.json
+>rm -f build/synthesis/*.v
+>rm -f build/synthesis/sky130.lib
+>rm -f build/gls/*.log
+>rm -f build/gls/*.vvp
+>rm -f build/gls/processor-top-gate.v
+>rm -f waveforms/gls/*.vcd
 >rm -f build/formal/*.log
 >rm -f build/formal/*.json
 >rm -f build/formal/processor-top-gate.v
@@ -62,3 +74,19 @@ clean:
 
 formal:
 >bash scripts/run-formal.sh
+
+.PHONY: synth-generic synth gls regression
+
+synth-generic:
+>bash scripts/run-generic.sh
+
+synth:
+>bash scripts/run-synthesis.sh
+
+gls: synth
+>bash scripts/run-gls.sh
+
+regression: test formal synth-generic gls
+>cmp synthesis/netlist/nik-core-sky130.v build/synthesis/nik-core-sky130.v
+>grep -Eq 'Passed[[:space:]]*:[[:space:]]*296$$' build/simulation.log
+>@echo "NIK-CORE regression passed"

@@ -1,0 +1,48 @@
+# ==========================================
+# NIK-CORE V1
+# SKY130A Technology Mapping
+# Library: sky130_fd_sc_hd
+# Corner: TT 25C 1.80V
+# ==========================================
+
+# Read original RTL
+read_verilog rtl/alu.v
+read_verilog rtl/control-unit.v
+read_verilog rtl/instruction-mem.v
+read_verilog rtl/pc.v
+read_verilog rtl/reg-file.v
+read_verilog rtl/processor-top.v
+
+# Verify design hierarchy
+hierarchy -check -top processor_top
+
+# Logic synthesis without generic ABC mapping
+synth -top processor_top -flatten -noabc
+
+# Pre-mapping statistics
+stat
+check
+
+# Import standard-cell definitions
+read_liberty -lib -ignore_miss_func "build/synthesis/sky130.lib"
+
+# Sequential technology mapping
+dfflibmap -liberty "build/synthesis/sky130.lib"
+
+# Combinational technology mapping
+abc -liberty "build/synthesis/sky130.lib"
+
+# Remove unused logic
+clean
+
+# Structural verification
+check
+
+# Technology mapped statistics
+stat -liberty "build/synthesis/sky130.lib"
+
+# Export technology mapped netlist
+write_verilog -noattr -noexpr build/synthesis/nik-core-sky130.v
+
+# Export JSON
+write_json build/synthesis/nik-core-sky130.json
