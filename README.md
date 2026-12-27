@@ -4,7 +4,11 @@
 
 [Run the RTL](#run-the-rtl) · [Timing experiments](timing/README.md) · [Clock ECO study](physical-design/README.md) · [V2 roadmap](docs/roadmap.md)
 
-I built NIK-CORE to study a small processor through synthesis, verification and physical design. Two results shaped this release. Adding output timing constraints exposed a **57.16 ps setup violation**. In a separate OpenLane flow, the routed baseline met the 100 MHz timing target while two clock branches exceeded their fanout limit.
+NIK-CORE is a custom 8-bit processor written in Verilog and implemented using the SkyWater SKY130A 130 nm process.
+
+I originally built this processor to understand how a digital design progresses from RTL to a physical layout. I later revisited the design to investigate functional verification, timing closure and clock-tree optimization using open-source EDA tools.
+
+This repository includes the processor RTL, verification environment, synthesis scripts, multi-corner timing analysis, power estimates and physical implementation experiments.
 
 ![Routed ECO16 processor layout in KLayout](physical-design/images/eco16-layout.webp)
 
