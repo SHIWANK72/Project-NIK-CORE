@@ -33,6 +33,8 @@ help:
 >@echo "make sta           - Run multi-corner timing analysis"
 >@echo "make sta-check     - Enforce interface timing and electrical limits"
 >@echo "make gate-sizing   - Evaluate nine NOR4 drive-strength configurations"
+>@echo "make buffering     - Evaluate eight buffer insertion configurations"
+>@echo "make optimization  - Run both optimization experiments"
 >@echo "make clean    - Remove generated outputs"
 
 $(BUILD) $(WAVES):
@@ -111,3 +113,11 @@ sta-check: sta
 
 gate-sizing: synth
 >bash timing/experiments/gate-sizing/experiment.sh
+
+.PHONY: buffering optimization
+
+buffering: synth
+>bash timing/experiments/buffering/experiment.sh
+
+optimization: gate-sizing buffering
+>@echo "NIK-CORE optimization experiments completed"
