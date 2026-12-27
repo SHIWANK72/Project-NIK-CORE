@@ -35,6 +35,7 @@ help:
 >@echo "make gate-sizing   - Evaluate nine NOR4 drive-strength configurations"
 >@echo "make buffering     - Evaluate eight buffer insertion configurations"
 >@echo "make optimization  - Run both optimization experiments"
+>@echo "make power         - Run vectorless power analysis"
 >@echo "make clean    - Remove generated outputs"
 
 $(BUILD) $(WAVES):
@@ -121,3 +122,8 @@ buffering: synth
 
 optimization: gate-sizing buffering
 >@echo "NIK-CORE optimization experiments completed"
+
+.PHONY: power
+
+power:
+>bash power/scripts/run-vectorless.sh
