@@ -36,6 +36,10 @@ help:
 >@echo "make buffering     - Evaluate eight buffer insertion configurations"
 >@echo "make optimization  - Run both optimization experiments"
 >@echo "make power         - Run vectorless power analysis"
+>@echo "make physical      - Run baseline OpenLane flow"
+>@echo "make eco4          - Run X4 clock buffer ECO"
+>@echo "make eco8          - Run X8 clock buffer ECO"
+>@echo "make eco16         - Run X16 clock buffer ECO"
 >@echo "make clean    - Remove generated outputs"
 
 $(BUILD) $(WAVES):
@@ -127,3 +131,11 @@ optimization: gate-sizing buffering
 
 power:
 >bash power/scripts/run-vectorless.sh
+
+.PHONY: physical eco4 eco8 eco16
+
+physical:
+>bash physical-design/scripts/run-openlane.sh baseline
+
+eco4 eco8 eco16:
+>bash physical-design/scripts/run-openlane.sh $@
