@@ -30,6 +30,8 @@ help:
 >@echo "make synth         - SKY130 technology mapping"
 >@echo "make gls           - Gate-level simulation"
 >@echo "make regression    - Combined verification flow"
+>@echo "make sta           - Run multi-corner timing analysis"
+>@echo "make sta-check     - Enforce interface timing and electrical limits"
 >@echo "make clean    - Remove generated outputs"
 
 $(BUILD) $(WAVES):
@@ -90,3 +92,16 @@ regression: test formal synth-generic gls
 >cmp synthesis/netlist/nik-core-sky130.v build/synthesis/nik-core-sky130.v
 >grep -Eq 'Passed[[:space:]]*:[[:space:]]*296$$' build/simulation.log
 >@echo "NIK-CORE regression passed"
+
+.PHONY: sta sta-check
+
+sta: synth
+>bash scripts/run-sta.sh baseline
+>bash scripts/run-sta.sh constrained
+>bash scripts/run-sta.sh interface
+>python3 timing/scripts/parse-sta.py
+>python3 timing/scripts/parse-interface.py
+>@echo "Multi-corner STA analysis completed"
+
+sta-check: sta
+>python3 timing/scripts/parse-interface.py --check
