@@ -1,0 +1,42 @@
+# ==========================================
+# NIK-CORE V1
+# Generic Logic Synthesis
+# ==========================================
+
+# Read original RTL
+read_verilog rtl/alu.v
+read_verilog rtl/control-unit.v
+read_verilog rtl/instruction-mem.v
+read_verilog rtl/pc.v
+read_verilog rtl/reg-file.v
+read_verilog rtl/processor-top.v
+
+# Verify hierarchy
+hierarchy -check -top processor_top
+
+# Convert behavioural processes
+proc
+
+# Check structural problems
+check
+
+# Initial optimization
+opt
+
+# Pre-synthesis statistics
+stat
+
+# Generic logic synthesis
+synth -top processor_top -flatten
+
+# Final structural checks
+check
+
+# Final synthesis statistics
+stat
+
+# Export generic gate-level netlist
+write_verilog -noattr build/synthesis/nik-core-generic.v
+
+# Export JSON representation
+write_json build/synthesis/nik-core-generic.json

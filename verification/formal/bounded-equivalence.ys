@@ -1,0 +1,47 @@
+# NIK-CORE V1
+# Bounded RTL vs SKY130 equivalence
+
+# Import functional library models
+read_liberty -ignore_miss_func "build/formal/sky130.lib"
+
+# Replace only the resettable DFF model
+# for compatibility with Yosys 0.9 async2sync
+delete sky130_fd_sc_hd__dfrtp_1
+
+read_verilog verification/formal/dfrtp-formal.v
+
+# Original RTL
+read_verilog rtl/alu.v
+read_verilog rtl/control-unit.v
+read_verilog rtl/instruction-mem.v
+read_verilog rtl/pc.v
+read_verilog rtl/reg-file.v
+read_verilog rtl/processor-top.v
+
+# Mapped design
+read_verilog build/formal/processor-top-gate.v
+
+# Comparison module
+read_verilog verification/formal/miter.v
+
+# Prepare design
+hierarchy -check -top nik_core_miter
+proc
+flatten
+memory
+opt_clean
+
+# Convert asynchronous reset for SAT
+async2sync
+opt
+clean
+
+# Structural audit
+check
+stat
+
+# Initial 16-step proof
+sat -seq 16 -set-at 1 rst 1 -prove mismatch 0 -verify -show-inputs -show-outputs -dump_vcd waveforms/formal/counterexample_16.vcd
+
+# Full 258-step bounded proof
+sat -seq 258 -set-at 1 rst 1 -prove mismatch 0 -verify -timeout 120 -dump_vcd waveforms/formal/counterexample_258.vcd

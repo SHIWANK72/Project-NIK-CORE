@@ -1,0 +1,72 @@
+# NIK-CORE V1
+# Bounded RTL vs SKY130 equivalence
+
+# Import functional library models
+read_liberty -ignore_miss_func "build/formal/sky130.lib"
+
+# Replace only the resettable DFF model
+# for compatibility with Yosys 0.9 async2sync
+delete sky130_fd_sc_hd__dfrtp_1
+
+read_verilog verification/formal/dfrtp-formal.v
+
+# Original RTL
+read_verilog rtl/alu.v
+read_verilog rtl/control-unit.v
+read_verilog rtl/instruction-mem.v
+read_verilog rtl/pc.v
+read_verilog rtl/reg-file.v
+read_verilog rtl/processor-top.v
+
+# Mapped design
+read_verilog build/formal/processor-top-gate.v
+
+# Comparison module
+read_verilog verification/formal/miter.v
+
+# Prepare design
+hierarchy -check -top nik_core_miter
+proc
+flatten
+memory
+opt_clean
+
+# Convert asynchronous reset for SAT
+async2sync
+opt
+clean
+
+# Structural audit
+check
+stat
+
+
+# ==========================================
+# NIK-CORE STATE INVARIANT VERIFICATION
+# ==========================================
+
+cd nik_core_miter
+
+rename \golden.u_reg.memory_array[0] gold_r0
+rename \golden.u_reg.memory_array[1] gold_r1
+rename \golden.u_reg.memory_array[2] gold_r2
+rename \golden.u_reg.memory_array[3] gold_r3
+
+rename \revised.u_reg.memory_array[0] gate_r0
+rename \revised.u_reg.memory_array[1] gate_r1
+
+cd ..
+
+write_json build/formal/invariant_model.json
+
+
+# BASE CASE
+# Reset must establish the invariant.
+
+sat -seq 1 -set-at 1 rst 1 -prove gold_r0 0 -prove gold_r1 0 -prove gold_r2 0 -prove gold_r3 0 -prove gate_r0[6:0] 0 -prove gate_r1 0 -prove rtl_result 0 -prove gate_result 0 -prove rtl_zero 1 -prove gate_zero 1 -prove mismatch 0 -verify -timeout 120
+
+# INDUCTION STEP
+# Assume invariant only in the current state.
+# Prove invariant in the next state.
+
+sat -seq 2 -set-at 1 gold_r0 0 -set-at 1 gold_r1 0 -set-at 1 gold_r2 0 -set-at 1 gold_r3 0 -set-at 1 gate_r0[6:0] 0 -set-at 1 gate_r1 0 -prove-skip 1 -prove gold_r0 0 -prove gold_r1 0 -prove gold_r2 0 -prove gold_r3 0 -prove gate_r0[6:0] 0 -prove gate_r1 0 -prove rtl_result 0 -prove gate_result 0 -prove rtl_zero 1 -prove gate_zero 1 -prove mismatch 0 -verify -timeout 120
