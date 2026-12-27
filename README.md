@@ -1,204 +1,98 @@
-# NIK-CORE — 8-Bit RISC Processor | RTL to GDS
+# NIK-CORE V1
 
-**Nik-Coronics | Independent R&D Initiative**
-**Engineer:** Shiwank Gupta
-**GitHub:** github.com/SHIWANK72
+**An 8-bit processor on SKY130A · Verilog to routed GDSII**
 
----
+[Run the RTL](#run-the-rtl) · [Timing experiments](timing/README.md) · [Clock ECO study](physical-design/README.md) · [V2 roadmap](docs/roadmap.md)
 
-## 🎯 Project Overview
+I built NIK-CORE to study a small processor through synthesis, verification and physical design. Two results shaped this release. Adding output timing constraints exposed a **57.16 ps setup violation**. In a separate OpenLane flow, the routed baseline met the 100 MHz timing target while two clock branches exceeded their fanout limit.
 
-A fully functional custom **8-bit RISC Processor** designed from scratch in Verilog HDL — taken through the **complete ASIC implementation flow** from RTL to GDS using open-source tools.
+![Routed ECO16 processor layout in KLayout](physical-design/images/eco16-layout.webp)
 
-```
-RTL Design → Simulation → Synthesis → 
-Floorplan → Placement → CTS → Routing → GDS ✅
-```
+*ECO16 in KLayout. I selected ECO8 as the working reference after comparing all three repaired clock trees.*
 
-This is an end-to-end open-source ASIC flow — targeting **Efabless OpenMPW** for free physical fabrication on Sky130A 130nm process.
+## Run the RTL
 
----
+With Git, GNU Make and Icarus Verilog installed, run these commands from a terminal.
 
-## ⚙️ Architecture
+    git clone https://github.com/SHIWANK72/Project-NIK-CORE.git
+    cd Project-NIK-CORE
+    make test
 
-```
-┌─────────────────────────────────────────┐
-│           NIK-CORE Processor            │
-│                                         │
-│  ┌──────┐    ┌──────────┐    ┌───────┐  │
-│  │  PC  │───▶│ INST ROM │───▶│  CU   │  │
-│  └──────┘    └──────────┘    └───┬───┘  │
-│                                  │      │
-│  ┌──────────┐              ┌─────▼────┐ │
-│  │ REG FILE │◀────────────▶│   ALU    │ │
-│  └──────────┘              └──────────┘ │
-└─────────────────────────────────────────┘
-```
+The self-checking testbench reports 296 checks. Use `make wave` with GTKWave to inspect the waveform, or `make help` to list the available targets.
 
-**4-Stage Dataflow:**
-```
-Fetch → Decode → Execute → Writeback
-```
+## What the processor executes
 
----
+The [program counter](rtl/pc.v) advances through a [fixed ROM](rtl/instruction-mem.v). The [decoder](rtl/control-unit.v) splits each byte into four two-bit fields, from most to least significant — opcode, source A, source B and destination. The [ALU](rtl/alu.v) supports addition, subtraction, bitwise AND and pass-through of A. The result feeds the [four-register file](rtl/reg-file.v) and the [top-level outputs](rtl/processor-top.v).
 
-## 🔑 Key Features
+| PC | Instruction | Write-back |
+|---|---|---|
+| 0 | 0x18 | R0 ← R1 + R2 |
+| 1 | 0x59 | R1 ← R1 − R2 |
+| 2–255 | 0x00 | R0 ← R0 + R0 |
 
-```
-Custom ISA        — Designed for 8-bit instruction processing
-Program Counter   — Sequential + branch-capable
-Instruction ROM   — Hardcoded instruction memory
-Control Unit      — FSM-based decode + control signal generation
-Register File     — Multi-register read/write
-ALU               — Arithmetic + logical operations
-Modular RTL       — Each component independently verifiable
-```
+**Why does the output stay at zero?** Reset clears all four registers. The only inputs are clock and reset, and every ROM instruction preserves zero. The PC keeps advancing, but `cpu_result` stays at 0 and `cpu_zero` stays high. Controlled RTL tests supply nonzero operands to exercise arithmetic.
 
----
+![Controlled RTL stimulus with nonzero operands](physical-design/images/rtl-waveform.webp)
 
-## 📐 Complete Design Flow
+| Verification | Recorded result | Scope |
+|---|---|---|
+| [RTL simulation](verification/simulation/tb-processor-top.sv) | 296/296 | Includes controlled stimulus |
+| [Gate-level comparison](verification/gls/tb-rtl-vs-gate.sv) | 770/770 | Natural execution after reset |
+| [Yosys SAT](verification/formal/README.md) | Four checks passed | 16 and 258 steps of output equality, reset base case and invariant preservation |
 
-```
-1. ARCHITECTURAL SPEC
-   ├── Custom ISA definition
-   ├── Datapath + control path planning
-   └── Blueprint documentation
+Direct temporal induction was inconclusive. The invariant proof uses a resettable flip-flop model and `async2sync`. The formal checks cover the standalone mapping under those assumptions. Routed ECO netlist equivalence remains open.
 
-2. RTL DESIGN (Verilog)
-   ├── ALU.v
-   ├── control_unit.v
-   ├── instruction_mem.v
-   ├── pc.v
-   ├── reg_file.v
-   └── processor_top.v  ← top-level
+## Pre-layout timing
 
-3. FUNCTIONAL SIMULATION
-   ├── Tool: Questa/ModelSim
-   ├── Testbench: tb_project.v
-   └── Result: All instructions PASS ✅
+The [Yosys reference netlist](synthesis/netlist/nik-core-sky130.v) has 100 cells, including 23 resettable flip-flops. With a 10 ns clock, 0.25 ns setup uncertainty and 2 ns external output delay, the slow-corner path to `cpu_zero` arrived at 7.80716 ns against a 7.75 ns budget.
 
-4. SYNTHESIS + TIMING (FPGA reference)
-   ├── Tool: Intel Quartus Prime Lite
-   ├── Target: Cyclone V — synthesis reference
-   └── Result: Timing closure, positive slack ✅
+[Nine NOR4 sizing configurations](timing/experiments/gate-sizing/README.md) improved timing in the resized variants, but every configuration retained electrical violations. I then compared [eight buffering configurations](timing/experiments/buffering/README.md) across TT, SS and FF.
 
-5. RTL TO GDS — COMPLETE ✅
-   ├── Tool: OpenLane 2023.11.03
-   ├── PDK: Sky130A (Google/SkyWater 130nm)
-   ├── Platform: Google Colab
-   ├── Synthesis    → Yosys       ✅
-   ├── Floorplan    → OpenROAD    ✅
-   ├── Placement    → OpenROAD    ✅
-   ├── CTS          → OpenROAD    ✅
-   ├── Routing      → TritonRoute ✅ (DRC clean)
-   └── GDS          → Magic VLSI  ✅
-```
+| Configuration | Estimated cell area overhead | Worst setup | Worst hold | Timing and electrical checks |
+|---|---:|---:|---:|---|
+| Reference | 0% | −0.05716 ns | 0.03566 ns | Fail |
+| B5 | 3.5533% | 2.64559 ns | 0.03566 ns | Pass |
+| B6 | 2.6650% | 2.07415 ns | 0.03566 ns | Pass |
+| B7 | 5.3299% | 2.69738 ns | 0.03566 ns | Pass |
 
----
+B6 had the smallest estimated area increase among passing variants. Its worst setup slack improved by 2.13131 ns. The 35.66 ps hold margin deserves attention after routing. The OpenLane runs below used a separate synthesis flow and do not validate B6 after routing.
 
-## 📊 Physical Design Metrics
+## Routed clock-tree study
 
-```
-Technology        : Sky130A — 130nm open-source PDK
-Die Area          : 0.00435 mm²
-Core Utilization  : 54.87%
-Total Cells       : 362
-D Flip-Flops      : 8
-Wire Length       : 931,138 units
-Vias              : 822
-Max Frequency     : ~91 MHz
-DRC Violations    : 0 (post-routing) ✅
-```
+The baseline root drove two buffers, each serving 12 sinks against a limit of 10. Two clustering changes left the final DEF unchanged. I cloned each leaf buffer and reassigned six sinks per branch, producing four branches of six sinks.
 
----
+| Run | Fanout violations | Worst setup | Worst hold | TT skew | TT power estimate | Wire length |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 2 | 0.74 ns | 0.11 ns | 20 ps | 293 µW | 2310 µm |
+| ECO16 | 0 | 0.71 ns | 0.12 ns | 10 ps | 334 µW | 2372 µm |
+| ECO8 | 0 | 0.76 ns | 0.12 ns | 20 ps | 313 µW | 2321 µm |
+| ECO4 | 0 | 0.68 ns | 0.12 ns | 40 ps | 304 µW | 2352 µm |
 
-## 🛠️ Tools Used
+ECO8 had the most setup margin and shortest routing among the repaired designs. ECO4 reduced estimated power by 9 µW relative to ECO8 at the cost of 80 ps of setup margin. Slacks summarize the three reported RC corners.
 
-| Tool | Purpose | Status |
-|------|---------|--------|
-| Verilog HDL | RTL Design | ✅ |
-| Questa/ModelSim | Functional Simulation | ✅ |
-| Intel Quartus Prime | Synthesis reference | ✅ |
-| OpenLane 2023.11.03 | RTL to GDS flow | ✅ |
-| Sky130A PDK | 130nm process library | ✅ |
-| Yosys | Logic Synthesis | ✅ |
-| OpenROAD | PnR + CTS | ✅ |
-| TritonRoute | Detailed Routing | ✅ |
-| Magic VLSI | GDS Generation | ✅ |
-| KLayout | GDS Visualization | ✅ |
+[All six runs](physical-design/runs.csv) recorded zero detailed-routing and Magic DRC violations, LVS errors and antenna violations in the [OpenLane metrics](physical-design/verification.csv). The [case study](physical-design/README.md) describes the placement heuristic and its limitations. Fabrication readiness remains unverified.
 
----
+## Power estimates
 
-## 📁 Repository Structure
+At 100 MHz, TT and 0.10 global activity, the standalone pre-layout estimate was **108.86 µW**, or **1.089 pJ per cycle**. Normal and reset-held traces produced identical estimates despite different switching activity. Workload-dependent power remains unverified. The routed estimates above use a different implementation and analysis stage.
 
-```
-Project-NIK-CORE/
-├── RTL Sources
-│   ├── processor_top.v     ← Top-level integration
-│   ├── ALU.v               ← Arithmetic Logic Unit
-│   ├── control_unit.v      ← FSM Control Unit
-│   ├── instruction_mem.v   ← Instruction ROM
-│   ├── pc.v                ← Program Counter
-│   └── reg_file.v          ← Register File
-│
-├── Verification
-│   ├── tb_project.v        ← Simulation testbench
-│   ├── transcript          ← ModelSim log
-│   └── vsim.wlf            ← Waveform file
-│
-├── Physical Design
-│   ├── processor_top.gds   ← Final GDS ✅
-│   ├── floorplan.gds       ← Stage 1
-│   ├── placement.gds       ← Stage 2
-│   ├── cts.gds             ← Stage 3
-│   └── metrics.csv         ← Flow metrics
-│
-├── Documentation
-│   ├── BLUEPRINT.png       ← Architecture diagram
-│   ├── notes.md            ← RTL to GDS flow notes
-│   └── README.md           ← This file
-```
+[Power methodology](power/README.md) · [Nine operating points](power/results/vectorless.csv)
 
----
+## Reproduce individual stages
 
-## 📊 Results Summary
+Set `PDK_ROOT` to the directory containing `sky130A` and set `PDK=sky130A`. The advanced flows use Python 3, Yosys, Icarus Verilog and Docker. For physical design, set `OPENLANE_ROOT` to the OpenLane 1.0.2 checkout.
 
-```
-Functional Simulation  : All instructions PASS  ✅
-Synthesis              : Timing closure achieved ✅
-Routing                : 0 DRC violations        ✅
-GDS Generation         : Complete                ✅
-Die Area               : 0.00435 mm²             ✅
-Core Utilization       : 54.87%                  ✅
-Max Frequency          : ~91 MHz                 ✅
-LVS Signoff            : Pending                 ⬜
-Full DRC Signoff       : Pending                 ⬜
-Efabless Submission    : Targeting OpenMPW       ⬜
-```
+| Task | Make targets |
+|---|---|
+| Technology mapping and simulation | `make synth`, `make gls` |
+| Bounded and invariant checks | `make formal` |
+| Timing reports | `make sta` |
+| Strict reference checks | `make sta-check` exposes the known reference violations |
+| Pre-layout experiments | `make gate-sizing`, `make buffering`, `make power` |
+| OpenLane baseline and clock ECOs | `make physical`, `make eco4`, `make eco8`, `make eco16` |
 
----
+The packaged OpenLane runner passed shell syntax and Makefile dry-run checks. A fresh end-to-end run of that wrapper is pending. The six reported runs predate packaging.
 
-## 🔭 Next Steps
+[Original Colab work](docs/history/colab/README.md) · [V2 and research plans](docs/roadmap.md)
 
-```
-1. Custom SDC — improve timing to 100 MHz
-2. Full Magic DRC signoff
-3. LVS — netgen verification
-4. Efabless OpenMPW submission
-   → Free physical fabrication on Sky130A
-```
-
----
-
-## 📬 Connect
-
-Open to RTL/DV/FPGA opportunities, research collaborations,
-and mentoring students breaking into chip design.
-
-**Email:** NIKORONICS@proton.me
-**GitHub:** github.com/SHIWANK72
-**LinkedIn:** linkedin.com/in/guptashiwank
-
----
-
-*Shiwank Gupta | Independent VLSI Researcher | Nik-Coronics*
+**Shiwank Gupta** · M.Tech VLSI Design · [GitHub](https://github.com/SHIWANK72)
