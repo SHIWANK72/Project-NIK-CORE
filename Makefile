@@ -32,6 +32,7 @@ help:
 >@echo "make regression    - Combined verification flow"
 >@echo "make sta           - Run multi-corner timing analysis"
 >@echo "make sta-check     - Enforce interface timing and electrical limits"
+>@echo "make gate-sizing   - Evaluate nine NOR4 drive-strength configurations"
 >@echo "make clean    - Remove generated outputs"
 
 $(BUILD) $(WAVES):
@@ -105,3 +106,8 @@ sta: synth
 
 sta-check: sta
 >python3 timing/scripts/parse-interface.py --check
+
+.PHONY: gate-sizing
+
+gate-sizing: synth
+>bash timing/experiments/gate-sizing/experiment.sh
